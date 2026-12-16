@@ -2,6 +2,7 @@
 import AppKit
 import CoreGraphics
 import KeyClackCore
+import ServiceManagement
 
 @MainActor
 final class AppModel: ObservableObject {
@@ -11,6 +12,20 @@ final class AppModel: ObservableObject {
     let availableStyles: [String]
     @Published private(set) var loadedStyle: String?
 
+    // Settings, saved in UserDefaults (like localStorage). Nothing else is stored.
+    @Published var enabled: Bool {
+        didSet { defaults.set(enabled, forKey: "enabled"); applyEnabled() }
+    }
+    @Published var volume: Double {
+        didSet { defaults.set(volume, forKey: "volume"); engine.volume = clampVolume(volume) }
+    }
+    @Published var style: String {
+        didSet { defaults.set(style, forKey: "style"); loadStyle(style) }
+    }
+    @Published private(set) var launchAtLogin = SMAppService.mainApp.status == .enabled
+
+    private let defaults = UserDefaults.standard
+
     private let soundsRoot: URL?
     private let engine = SoundEngine()
     private lazy var listener = KeyListener { [weak self] e in self?.handle(e) }
@@ -18,15 +33,38 @@ final class AppModel: ObservableObject {
     init() {
         let root = Bundle.main.resourceURL?.appendingPathComponent("Sounds")
         soundsRoot = root
-        availableStyles = Self.listStyles(in: root)
-        loadStyle(resolveStyle(saved: UserDefaults.standard.string(forKey: "style"), available: availableStyles))
-        refresh()
+        let styles = Self.listStyles(in: root)
+        availableStyles = styles
+        let d = UserDefaults.standard
+        enabled = d.object(forKey: "enabled") as? Bool ?? true
+        volume = d.object(forKey: "volume") as? Double ?? 0.7
+        style = resolveStyle(saved: d.string(forKey: "style"), available: styles) ?? ""
+        // (didSet doesn't run during init, so apply the saved values by hand.)
+        engine.volume = clampVolume(volume)
+        loadStyle(style)
+        applyEnabled()
     }
 
     /// Re-checks permission and starts listening if we now can (called when the menu opens).
     func refresh() {
         hasPermission = CGPreflightListenEventAccess()
-        if hasPermission { _ = listener.start() }
+        launchAtLogin = SMAppService.mainApp.status == .enabled
+        if hasPermission && enabled { _ = listener.start() }
+    }
+
+    func setLaunchAtLogin(_ on: Bool) {
+        do {
+            if on { try SMAppService.mainApp.register() } else { try SMAppService.mainApp.unregister() }
+        } catch {
+            // Keep the toggle truthful: it shows whatever macOS actually did.
+        }
+        launchAtLogin = SMAppService.mainApp.status == .enabled
+    }
+
+    /// Off means fully off: stop listening to keys and pause audio.
+    private func applyEnabled() {
+        engine.setActive(enabled)
+        if enabled { refresh() } else { listener.stop() }
     }
 
     /// Shows macOS's permission prompt and opens the Input Monitoring settings pane.
@@ -37,8 +75,8 @@ final class AppModel: ObservableObject {
         }
     }
 
-    func loadStyle(_ style: String?) {
-        guard let style, let root = soundsRoot else { loadedStyle = nil; return }
+    private func loadStyle(_ style: String) {
+        guard !style.isEmpty, let root = soundsRoot else { loadedStyle = nil; return }
         do {
             try engine.load(packFolder: root.appendingPathComponent(style))
             loadedStyle = style
