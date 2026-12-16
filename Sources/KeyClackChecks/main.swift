@@ -47,6 +47,10 @@ check(clampVolume(0.5) == 0.5, "volume passes through")
 var pool = PlayerPool(size: 3)
 check((0..<5).map { _ in pool.next() } == [0, 1, 2, 0, 1], "pool is round-robin")
 
+// MARK: - Bundled sound packs (Task 4)
+let repoRoot = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+checkBundledPacks(root: repoRoot.appendingPathComponent("Sounds"))
+
 // MARK: - Report
 for f in failures { print("FAIL: \(f)") }
 print("\(passed) passed, \(failures.count) failed")
