@@ -11,7 +11,7 @@ func check(_ cond: Bool, _ name: String) {
     if cond { passed += 1 } else { failures.append(name) }
 }
 
-// MARK: - Key events (Task 1)
+// MARK: - Key events
 check(keyCategory(forKeyCode: 49) == .space, "space")
 check(keyCategory(forKeyCode: 36) == .enter, "return")
 check(keyCategory(forKeyCode: 76) == .enter, "keypad enter")
@@ -22,7 +22,7 @@ check(!shouldPlay(KeyEvent(keyCode: 0, isDown: true, isAutorepeat: true)), "auto
 check(shouldPlay(KeyEvent(keyCode: 0, isDown: true, isAutorepeat: false)), "normal down plays")
 check(shouldPlay(KeyEvent(keyCode: 0, isDown: false, isAutorepeat: false)), "up plays")
 
-// MARK: - Sound packs (Task 2)
+// MARK: - Sound packs
 let sample = try! loadManifest(data: Data(#"{"name":"T","down":["d1.caf","d2.caf"],"space":["s.caf"]}"#.utf8))
 check(soundFiles(for: .space, isDown: true, in: sample) == ["s.caf"], "space uses its own sound")
 check(soundFiles(for: .enter, isDown: true, in: sample) == ["d1.caf", "d2.caf"], "missing enter falls back to down")
@@ -47,7 +47,7 @@ check(clampVolume(0.5) == 0.5, "volume passes through")
 var pool = PlayerPool(size: 3)
 check((0..<5).map { _ in pool.next() } == [0, 1, 2, 0, 1], "pool is round-robin")
 
-// MARK: - Bundled sound packs (Task 4)
+// MARK: - Bundled sound packs
 let repoRoot = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
 checkBundledPacks(root: repoRoot.appendingPathComponent("Sounds"))
 
