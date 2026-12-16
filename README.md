@@ -103,6 +103,11 @@ Sounds/
   each file in `Sounds/CREDITS.md`.
 - Then run `./build.sh`. Its checks reject a pack with a missing file, the wrong format or no credit.
 
+## App icon
+
+The icon is drawn by code: `swift scripts/make-icon.swift icon.png`. Turn that PNG into
+`Resources/AppIcon.icns` with `sips` + `iconutil` (any 1024 px PNG works).
+
 ## Code tour (for JS/TS folks)
 
 | File | What it does | JS/TS analogy |

@@ -17,6 +17,7 @@ rm -rf "$APP"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
 cp "$BIN" "$APP/Contents/MacOS/KeyClack"
 cp Resources/Info.plist "$APP/Contents/Info.plist"
+cp Resources/AppIcon.icns "$APP/Contents/Resources/AppIcon.icns"
 if [[ -d Sounds ]]; then cp -R Sounds "$APP/Contents/Resources/Sounds"; fi
 
 echo "==> Signing (ad-hoc, sandboxed)"
