@@ -49,18 +49,24 @@ final class SoundEngine {
         var loaded: [String: AVAudioPCMBuffer] = [:]
         var firstFormat: AVAudioFormat?
         for name in names.sorted() {
-            let file = try AVAudioFile(forReading: packFolder.appendingPathComponent(name))
-            guard let buf = AVAudioPCMBuffer(pcmFormat: file.processingFormat,
-                                             frameCapacity: AVAudioFrameCount(file.length)) else { continue }
-            try file.read(into: buf)
-            // Every buffer must match the players' format, or playback would crash.
+            // Every buffer must match the players' format, so later files are
+            // converted to the first file's format. Any failure aborts the whole
+            // load and leaves the previous pack playing.
+            let buf = try loadBuffer(url: packFolder.appendingPathComponent(name), as: firstFormat)
             if firstFormat == nil { firstFormat = buf.format }
-            if buf.format == firstFormat { loaded[name] = buf }
+            loaded[name] = buf
         }
         manifest = m
         buffers = loaded
         format = firstFormat
         restart()
+    }
+
+    /// Forgets the current pack (used when no pack can be loaded).
+    func unload() {
+        stopEngine()
+        manifest = nil
+        buffers = [:]
     }
 
     /// Switches audio output off entirely while sounds are off.

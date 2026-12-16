@@ -57,6 +57,24 @@ check(idle.isIdle(at: 110), "idle once the timeout has passed")
 idle.noteActivity(at: 115)
 check(!idle.isIdle(at: 120), "a new key press resets the timer")
 
+// MARK: - Style fallback order
+check(stylesToTry(preferred: "Smooth", available: ["Clicky", "Smooth", "Zed"]) == ["Smooth", "Clicky", "Zed"], "preferred style tried first, then the rest")
+check(stylesToTry(preferred: "Gone", available: ["Clicky", "Smooth"]) == ["Clicky", "Smooth"], "missing preferred style is skipped")
+check(stylesToTry(preferred: "", available: []) == [], "no styles, nothing to try")
+
+// MARK: - Credits matching
+let fakeCredits = """
+- **Clicky:** down1.caf up1.caf space.caf
+- **Other:** down2.caf
+"""
+check(isCredited(file: "down1.caf", style: "Clicky", credits: fakeCredits), "credited file in its own pack line")
+check(!isCredited(file: "down2.caf", style: "Clicky", credits: fakeCredits), "credit on another pack's line doesn't count")
+check(!isCredited(file: "p1.caf", style: "Clicky", credits: fakeCredits), "partial name inside another file doesn't count")
+check(!isCredited(file: "down1.caf", style: "Missing", credits: fakeCredits), "pack with no credits line fails")
+
+// MARK: - Audio format conversion
+checkAudioConversion()
+
 // MARK: - Bundled sound packs
 let repoRoot = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
 checkBundledPacks(root: repoRoot.appendingPathComponent("Sounds"))

@@ -20,6 +20,12 @@ final class KeyListener {
 
     var isRunning: Bool { tap != nil }
 
+    /// False if the tap exists but macOS has switched it off (e.g. permission was revoked).
+    var isHealthy: Bool {
+        guard let tap else { return false }
+        return CGEvent.tapIsEnabled(tap: tap)
+    }
+
     /// Starts listening. Returns false if macOS refuses (no Input Monitoring permission).
     func start() -> Bool {
         if tap != nil { return true }

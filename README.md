@@ -25,7 +25,7 @@ PASS: app is sandboxed               ← App Sandbox is on
 PASS: no network entitlement         ← no permission to use the network
 PASS: no third-party dependencies    ← Package.swift pulls in nothing
 PASS: only allowed imports           ← only Apple frameworks are used
-PASS: no logging in app code         ← no print/NSLog/Logger anywhere
+PASS: no logging or file writing in app code  ← no print/NSLog/Logger/file writes anywhere
 ```
 
 You can also inspect the raw permissions with
@@ -113,9 +113,13 @@ Sounds/
 - `up`, `space`, `enter` and `backspace` are optional. Missing special keys use the `down` sounds.
 - Every file must be **44.1 kHz mono**, shorter than 0.4 s. Convert with:
   `afconvert -f caff -d LEI16@44100 -c 1 input.wav output.caf`
-- Only use sounds you're allowed to reuse (CC0, or CC-BY with credit), and list
-  each file in `Sounds/CREDITS.md`.
-- Then run `./build.sh`. Its checks reject a pack with a missing file, the wrong format or no credit.
+  (The app would convert other formats when loading, but the build checks keep bundled packs uniform.)
+- Only use sounds you're allowed to reuse (CC0, or CC-BY with credit). Add the source to
+  `Sounds/CREDITS.md`, plus a line listing the pack's files:
+  `- **MyStyle:** down1.caf down2.caf up1.caf …`
+- Then run `./build.sh`. Its checks reject a pack with a missing file, the wrong format, or a file
+  that isn't listed on that pack's own line in `CREDITS.md`.
+- If a pack can't be loaded, KeyClack switches to the next style that works and says so in the menu.
 
 ## App icon
 
@@ -135,7 +139,7 @@ The icon is drawn by code: `swift scripts/make-icon.swift icon.png`. Turn that P
 | `Sources/KeyClackChecks/` | The tests | Jest, minus the library |
 
 Run the tests on their own with `swift run KeyClackChecks`. (Apple's XCTest and Swift
-Testing need full Xcode, so KeyClack uses a 20-line runner instead.)
+Testing need full Xcode, so KeyClack uses a small runner of its own instead: `check(condition, "name")`.)
 
 ## Manual test checklist
 

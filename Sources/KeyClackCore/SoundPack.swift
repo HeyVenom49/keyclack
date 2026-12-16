@@ -97,3 +97,10 @@ public struct IdleTracker: Sendable {
         return time - last >= timeout
     }
 }
+
+/// The order to try loading styles in: the preferred one first (if it exists),
+/// then every other style, so one broken pack never leaves the app silent.
+public func stylesToTry(preferred: String, available: [String]) -> [String] {
+    guard available.contains(preferred) else { return available }
+    return [preferred] + available.filter { $0 != preferred }
+}

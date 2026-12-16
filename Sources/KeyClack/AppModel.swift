@@ -47,9 +47,13 @@ final class AppModel: ObservableObject {
 
     /// Re-checks permission and starts listening if we now can (called when the menu opens).
     func refresh() {
+        let hadPermission = hasPermission
         hasPermission = CGPreflightListenEventAccess()
         launchAtLogin = SMAppService.mainApp.status == .enabled
-        if hasPermission && enabled { _ = listener.start() }
+        guard hasPermission && enabled else { return }
+        // A tap made before permission was revoked and re-granted stays dead: rebuild it.
+        if listener.isRunning && (!hadPermission || !listener.isHealthy) { listener.stop() }
+        _ = listener.start()
     }
 
     func setLaunchAtLogin(_ on: Bool) {
@@ -75,14 +79,18 @@ final class AppModel: ObservableObject {
         }
     }
 
+    /// Loads the chosen style; if it is broken, falls back to the next one that works.
     private func loadStyle(_ style: String) {
-        guard !style.isEmpty, let root = soundsRoot else { loadedStyle = nil; return }
-        do {
-            try engine.load(packFolder: root.appendingPathComponent(style))
-            loadedStyle = style
-        } catch {
-            loadedStyle = nil
+        if let root = soundsRoot {
+            for candidate in stylesToTry(preferred: style, available: availableStyles) {
+                if (try? engine.load(packFolder: root.appendingPathComponent(candidate))) != nil {
+                    loadedStyle = candidate
+                    return
+                }
+            }
         }
+        engine.unload()
+        loadedStyle = nil
     }
 
     private func handle(_ e: KeyEvent) {

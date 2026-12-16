@@ -34,13 +34,21 @@ struct MenuView: View {
                 Image(systemName: "speaker.wave.3.fill").foregroundStyle(.secondary)
             }
 
-            if model.availableStyles.isEmpty || model.loadedStyle == nil {
+            if model.availableStyles.isEmpty {
                 Text("No sound pack found").foregroundStyle(.secondary)
             } else {
-                Picker("Style", selection: $model.style) {
+                // Shows the style actually playing (it may differ if the chosen one failed to load).
+                Picker("Style", selection: Binding(get: { model.loadedStyle ?? model.style },
+                                                   set: { model.style = $0 })) {
                     ForEach(model.availableStyles, id: \.self) { Text($0).tag($0) }
                 }
                 .pickerStyle(.segmented)
+                if model.loadedStyle == nil {
+                    Text("Couldn't load any sounds").font(.caption).foregroundStyle(.secondary)
+                } else if model.loadedStyle != model.style {
+                    Text("\(model.style) couldn't load, using \(model.loadedStyle!)")
+                        .font(.caption).foregroundStyle(.secondary)
+                }
             }
 
             Toggle("Launch at Login", isOn: Binding(
@@ -54,5 +62,9 @@ struct MenuView: View {
         .padding(14)
         .frame(width: 280)
         .onAppear { model.refresh() }
+        // The panel view stays alive between openings, so also refresh each time it opens.
+        .onReceive(NotificationCenter.default.publisher(for: NSWindow.didBecomeKeyNotification)) { _ in
+            model.refresh()
+        }
     }
 }
