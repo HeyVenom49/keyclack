@@ -75,3 +75,25 @@ public struct PlayerPool: Sendable {
         return index
     }
 }
+
+/// Tracks typing activity so the audio engine can switch off when you stop typing.
+/// A running audio engine keeps the Mac from idle-sleeping and costs battery,
+/// so KeyClack only keeps it on while keys are being pressed.
+public struct IdleTracker: Sendable {
+    public let timeout: Double
+    private var last: Double?
+
+    public init(timeout: Double) {
+        self.timeout = timeout
+    }
+
+    public mutating func noteActivity(at time: Double) {
+        last = time
+    }
+
+    /// True before the first key press, or once `timeout` seconds have passed since the last one.
+    public func isIdle(at time: Double) -> Bool {
+        guard let last else { return true }
+        return time - last >= timeout
+    }
+}

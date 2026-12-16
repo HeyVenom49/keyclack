@@ -3,6 +3,9 @@
 // All sounds of the current style are decoded into memory up front. A pool of
 // 16 players takes turns, so fast typing makes overlapping clicks instead of
 // cutting the previous one off.
+//
+// The engine only runs while you type: it starts on a key press and stops after
+// 10 seconds without one, so an idle Mac can still sleep and save battery.
 import AVFoundation
 import KeyClackCore
 
@@ -18,6 +21,8 @@ final class SoundEngine {
     private var format: AVAudioFormat?
     private var rng = SystemRandomNumberGenerator()
     private var active = true
+    private var idle = IdleTracker(timeout: 10)
+    private var idleTimer: Timer?
 
     var volume: Float = 0.7 {
         didSet { engine.mainMixerNode.outputVolume = volume }
@@ -58,32 +63,59 @@ final class SoundEngine {
         restart()
     }
 
-    /// Pauses audio output entirely while sounds are off (saves battery).
+    /// Switches audio output off entirely while sounds are off.
     func setActive(_ on: Bool) {
         active = on
-        if on { restart() } else { engine.pause() }
+        if !on { stopEngine() }
     }
 
     func play(category: KeyCategory, isDown: Bool) {
-        guard active, engine.isRunning, let m = manifest,
+        guard active, let m = manifest,
               let name = pickFile(soundFiles(for: category, isDown: isDown, in: m), using: &rng),
               let buf = buffers[name] else { return }
+        idle.noteActivity(at: ProcessInfo.processInfo.systemUptime)
+        // Start (or retry starting) the engine on demand.
+        if !engine.isRunning {
+            do { try engine.start() } catch { return }
+            startIdleTimer()
+        }
         let player = players[pool.next()]
         // `.interrupts` replaces whatever this (oldest) player still had queued.
         player.scheduleBuffer(buf, at: nil, options: .interrupts)
         if !player.isPlaying { player.play() }
     }
 
+    /// Reconnects the players (after loading a pack or an output-device change).
+    /// The engine itself starts again on the next key press.
     private func restart() {
-        engine.stop()
+        stopEngine()
         if let format {
             for p in players {
                 engine.disconnectNodeOutput(p)
                 engine.connect(p, to: engine.mainMixerNode, format: format)
             }
+            engine.prepare() // pre-allocate so the next start is quick
         }
         engine.mainMixerNode.outputVolume = volume
-        guard active, format != nil else { return }
-        try? engine.start()
+    }
+
+    private func stopEngine() {
+        idleTimer?.invalidate()
+        idleTimer = nil
+        engine.stop()
+    }
+
+    /// Checks every 2 seconds whether typing has stopped; if so, stops the engine.
+    private func startIdleTimer() {
+        idleTimer?.invalidate()
+        let timer = Timer(timeInterval: 2, repeats: true) { [weak self] _ in
+            MainActor.assumeIsolated {
+                guard let self else { return }
+                if self.idle.isIdle(at: ProcessInfo.processInfo.systemUptime) { self.stopEngine() }
+            }
+        }
+        timer.tolerance = 1 // let macOS batch wake-ups to save energy
+        RunLoop.main.add(timer, forMode: .common)
+        idleTimer = timer
     }
 }

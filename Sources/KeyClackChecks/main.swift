@@ -47,6 +47,16 @@ check(clampVolume(0.5) == 0.5, "volume passes through")
 var pool = PlayerPool(size: 3)
 check((0..<5).map { _ in pool.next() } == [0, 1, 2, 0, 1], "pool is round-robin")
 
+// MARK: - Idle audio shutdown
+var idle = IdleTracker(timeout: 10)
+check(idle.isIdle(at: 0), "idle before any key press")
+idle.noteActivity(at: 100)
+check(!idle.isIdle(at: 100), "busy right after a key press")
+check(!idle.isIdle(at: 109.9), "still busy just under the timeout")
+check(idle.isIdle(at: 110), "idle once the timeout has passed")
+idle.noteActivity(at: 115)
+check(!idle.isIdle(at: 120), "a new key press resets the timer")
+
 // MARK: - Bundled sound packs
 let repoRoot = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
 checkBundledPacks(root: repoRoot.appendingPathComponent("Sounds"))
