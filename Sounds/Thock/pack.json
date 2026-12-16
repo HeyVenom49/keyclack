@@ -1,0 +1,52 @@
+{
+  "name": "Thock",
+  "down": [
+    "down1.caf",
+    "down2.caf",
+    "down3.caf",
+    "down4.caf",
+    "down5.caf",
+    "down6.caf",
+    "down7.caf",
+    "down8.caf",
+    "down9.caf",
+    "down10.caf",
+    "down11.caf",
+    "down12.caf",
+    "down13.caf",
+    "down14.caf",
+    "down15.caf",
+    "down16.caf",
+    "down17.caf",
+    "down18.caf"
+  ],
+  "up": [
+    "up1.caf",
+    "up2.caf",
+    "up3.caf",
+    "up4.caf",
+    "up5.caf",
+    "up6.caf",
+    "up7.caf",
+    "up8.caf",
+    "up9.caf",
+    "up10.caf",
+    "up11.caf",
+    "up12.caf",
+    "up13.caf",
+    "up14.caf",
+    "up15.caf",
+    "up16.caf",
+    "up17.caf",
+    "up18.caf"
+  ],
+  "space": [
+    "space.caf"
+  ],
+  "enter": [
+    "enter.caf"
+  ],
+  "backspace": [
+    "backspace.caf"
+  ]
+}
