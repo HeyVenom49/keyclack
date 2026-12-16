@@ -22,6 +22,31 @@ check(!shouldPlay(KeyEvent(keyCode: 0, isDown: true, isAutorepeat: true)), "auto
 check(shouldPlay(KeyEvent(keyCode: 0, isDown: true, isAutorepeat: false)), "normal down plays")
 check(shouldPlay(KeyEvent(keyCode: 0, isDown: false, isAutorepeat: false)), "up plays")
 
+// MARK: - Sound packs (Task 2)
+let sample = try! loadManifest(data: Data(#"{"name":"T","down":["d1.caf","d2.caf"],"space":["s.caf"]}"#.utf8))
+check(soundFiles(for: .space, isDown: true, in: sample) == ["s.caf"], "space uses its own sound")
+check(soundFiles(for: .enter, isDown: true, in: sample) == ["d1.caf", "d2.caf"], "missing enter falls back to down")
+check(soundFiles(for: .generic, isDown: false, in: sample) == [], "no up sounds -> silent key up")
+let emptyEnter = try! loadManifest(data: Data(#"{"name":"T","down":["d.caf"],"enter":[],"up":["u.caf"]}"#.utf8))
+check(soundFiles(for: .enter, isDown: true, in: emptyEnter) == ["d.caf"], "empty enter list falls back to down")
+check(soundFiles(for: .space, isDown: false, in: emptyEnter) == ["u.caf"], "up sound used for every key")
+do { _ = try loadManifest(data: Data(#"{"name":"T","down":[]}"#.utf8)); check(false, "empty down throws") }
+catch { check(error as? PackError == .noDownSounds, "empty down throws noDownSounds") }
+do { _ = try loadManifest(data: Data("not json".utf8)); check(false, "bad json throws") }
+catch { check(true, "bad json throws") }
+var rng = SystemRandomNumberGenerator()
+check(pickFile([], using: &rng) == nil, "pick from empty is nil")
+check(pickFile(["a"], using: &rng) == "a", "pick from one")
+check(Set((0..<200).compactMap { _ in pickFile(["a", "b"], using: &rng) }) == ["a", "b"], "pick varies")
+check(resolveStyle(saved: "Gone", available: ["Clicky", "Thocky"]) == "Clicky", "missing style falls back to first")
+check(resolveStyle(saved: "Thocky", available: ["Clicky", "Thocky"]) == "Thocky", "saved style kept")
+check(resolveStyle(saved: nil, available: []) == nil, "no styles -> nil")
+check(clampVolume(-1) == 0, "volume clamps low")
+check(clampVolume(2) == 1, "volume clamps high")
+check(clampVolume(0.5) == 0.5, "volume passes through")
+var pool = PlayerPool(size: 3)
+check((0..<5).map { _ in pool.next() } == [0, 1, 2, 0, 1], "pool is round-robin")
+
 // MARK: - Report
 for f in failures { print("FAIL: \(f)") }
 print("\(passed) passed, \(failures.count) failed")
