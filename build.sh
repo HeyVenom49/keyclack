@@ -7,9 +7,10 @@ cd "$(dirname "$0")"
 echo "==> Running checks"
 swift run KeyClackChecks
 
-echo "==> Compiling (release)"
-swift build -c release --product KeyClack
-BIN="$(swift build -c release --show-bin-path)/KeyClack"
+echo "==> Compiling (release, universal: Apple Silicon + Intel)"
+ARCHS=(--arch arm64 --arch x86_64)
+swift build -c release --product KeyClack "${ARCHS[@]}"
+BIN="$(swift build -c release "${ARCHS[@]}" --show-bin-path)/KeyClack"
 
 echo "==> Assembling build/KeyClack.app"
 APP=build/KeyClack.app

@@ -32,7 +32,21 @@ You can also inspect the raw permissions with
 `codesign -d --entitlements - build/KeyClack.app`. You should see only
 `com.apple.security.app-sandbox`.
 
-## Build and install
+## Download (no building needed)
+
+1. Download **KeyClack.zip** from the [latest release](https://github.com/HeyVenom49/keyclack/releases/latest) and unzip it.
+2. Drag **KeyClack.app** into **Applications**.
+3. Open it. macOS will warn that it can't check the app for malware, because KeyClack is
+   free and isn't signed with a paid Apple Developer ID. To open it anyway:
+   **System Settings → Privacy & Security** → scroll down → **Open Anyway** next to KeyClack.
+   (Or in Terminal: `xattr -dr com.apple.quarantine /Applications/KeyClack.app`)
+4. Click the ⌨︎ menu-bar icon → **Grant keyboard access…** → turn on KeyClack under
+   *Input Monitoring* → quit and reopen KeyClack.
+
+Works on macOS 14 or later, on both Apple Silicon and Intel Macs. Every release lists a SHA-256 checksum, so
+you can confirm your download: `shasum -a 256 KeyClack.zip`.
+
+## Build it yourself
 
 Needs only Apple's Command Line Tools (`xcode-select --install`), not full Xcode.
 
