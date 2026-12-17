@@ -62,6 +62,13 @@ check(stylesToTry(preferred: "Smooth", available: ["Clicky", "Smooth", "Zed"]) =
 check(stylesToTry(preferred: "Gone", available: ["Clicky", "Smooth"]) == ["Clicky", "Smooth"], "missing preferred style is skipped")
 check(stylesToTry(preferred: "", available: []) == [], "no styles, nothing to try")
 
+// MARK: - Listener watchdog
+check(listenerAction(wanted: true, isRunning: true, isHealthy: true) == .none, "healthy listener is left alone")
+check(listenerAction(wanted: true, isRunning: true, isHealthy: false) == .rebuild, "listener switched off by macOS is rebuilt")
+check(listenerAction(wanted: true, isRunning: false, isHealthy: false) == .start, "missing listener is started")
+check(listenerAction(wanted: false, isRunning: true, isHealthy: true) == .none, "sounds off or no permission: watchdog does nothing")
+check(listenerAction(wanted: false, isRunning: false, isHealthy: false) == .none, "sounds off and stopped: nothing to do")
+
 // MARK: - Credits matching
 let fakeCredits = """
 - **Clicky:** down1.caf up1.caf space.caf

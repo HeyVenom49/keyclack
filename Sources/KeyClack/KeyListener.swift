@@ -53,6 +53,14 @@ final class KeyListener {
         self.source = nil
     }
 
+    /// Throws away the current tap and makes a fresh one. A tap that lived through
+    /// sleep or the lock screen can be dead even when it says it is on.
+    @discardableResult
+    func restart() -> Bool {
+        stop()
+        return start()
+    }
+
     fileprivate func handle(_ kind: TapEventKind) {
         switch kind {
         case .disabled:

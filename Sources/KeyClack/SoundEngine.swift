@@ -13,8 +13,9 @@ import KeyClackCore
 final class SoundEngine {
     private static let playerCount = 16
 
-    private let engine = AVAudioEngine()
+    private var engine = AVAudioEngine()
     private var players: [AVAudioPlayerNode] = []
+    private var configObserver: NSObjectProtocol?
     private var pool = PlayerPool(size: SoundEngine.playerCount)
     private var buffers: [String: AVAudioPCMBuffer] = [:]
     private var manifest: PackManifest?
@@ -29,6 +30,23 @@ final class SoundEngine {
     }
 
     init() {
+        attachPlayers()
+    }
+
+    /// Replaces the audio engine and its players with brand-new ones, bound to
+    /// whatever the output device is now. Used after the Mac wakes from sleep,
+    /// when the old engine can stay tied to a speaker that was reset.
+    func rebuild() {
+        stopEngine()
+        if let configObserver { NotificationCenter.default.removeObserver(configObserver) }
+        for p in players { engine.detach(p) }
+        engine = AVAudioEngine()
+        players = []
+        attachPlayers()
+        restart()
+    }
+
+    private func attachPlayers() {
         for _ in 0..<Self.playerCount {
             let p = AVAudioPlayerNode()
             engine.attach(p)
@@ -36,8 +54,8 @@ final class SoundEngine {
         }
         // Headphones plugged in / output device changed: the engine stops itself,
         // so reconnect and start it again.
-        NotificationCenter.default.addObserver(forName: .AVAudioEngineConfigurationChange,
-                                               object: engine, queue: .main) { [weak self] _ in
+        configObserver = NotificationCenter.default.addObserver(
+            forName: .AVAudioEngineConfigurationChange, object: engine, queue: .main) { [weak self] _ in
             MainActor.assumeIsolated { self?.restart() }
         }
     }
@@ -82,7 +100,11 @@ final class SoundEngine {
         idle.noteActivity(at: ProcessInfo.processInfo.systemUptime)
         // Start (or retry starting) the engine on demand.
         if !engine.isRunning {
-            do { try engine.start() } catch { return }
+            do { try engine.start() } catch {
+                // The engine may be stuck on an output that no longer exists: build a fresh one once.
+                rebuild()
+                do { try engine.start() } catch { return }
+            }
             startIdleTimer()
         }
         let player = players[pool.next()]
@@ -108,6 +130,10 @@ final class SoundEngine {
     private func stopEngine() {
         idleTimer?.invalidate()
         idleTimer = nil
+        // Stop the players too. Stopping only the engine leaves each player saying
+        // `isPlaying == true` while it is actually frozen, so `play()` is skipped
+        // on the next key press and every sound after the first idle pause is lost.
+        for p in players { p.stop() }
         engine.stop()
     }
 

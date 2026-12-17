@@ -39,3 +39,17 @@ public struct KeyEvent: Equatable, Sendable {
 public func shouldPlay(_ e: KeyEvent) -> Bool {
     !(e.isDown && e.isAutorepeat)
 }
+
+/// What the listener watchdog should do.
+public enum ListenerAction: Equatable, Sendable {
+    case none, start, rebuild
+}
+
+/// Decides how to keep the key listener alive. `wanted` = sounds are on and
+/// permission is granted. macOS can switch a listener off while the Mac sleeps
+/// or sits at the lock screen, without telling us, so a dead one is rebuilt.
+public func listenerAction(wanted: Bool, isRunning: Bool, isHealthy: Bool) -> ListenerAction {
+    guard wanted else { return .none }
+    if !isRunning { return .start }
+    return isHealthy ? .none : .rebuild
+}

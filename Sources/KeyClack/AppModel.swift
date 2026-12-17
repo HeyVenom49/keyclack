@@ -29,6 +29,8 @@ final class AppModel: ObservableObject {
     private let soundsRoot: URL?
     private let engine = SoundEngine()
     private lazy var listener = KeyListener { [weak self] e in self?.handle(e) }
+    private var wakeObservers: [NSObjectProtocol] = []
+    private var watchdog: Timer?
 
     init() {
         let root = Bundle.main.resourceURL?.appendingPathComponent("Sounds")
@@ -43,6 +45,65 @@ final class AppModel: ObservableObject {
         engine.volume = clampVolume(volume)
         loadStyle(style)
         applyEnabled()
+        observeWake()
+        startWatchdog()
+    }
+
+    // MARK: - Surviving sleep (closing the lid)
+
+    /// When the Mac wakes, its screen turns on or it is unlocked, macOS may have
+    /// killed our key listener and reset the speakers. Rebuild both, like a relaunch.
+    private func observeWake() {
+        let ws = NSWorkspace.shared.notificationCenter
+        for name in [NSWorkspace.didWakeNotification, NSWorkspace.screensDidWakeNotification,
+                     NSWorkspace.sessionDidBecomeActiveNotification] {
+            wakeObservers.append(ws.addObserver(forName: name, object: nil, queue: .main) { [weak self] _ in
+                MainActor.assumeIsolated { self?.recoverSoon() }
+            })
+        }
+        // Posted by macOS when you unlock the screen (the lock screen can switch listeners off).
+        wakeObservers.append(DistributedNotificationCenter.default().addObserver(
+            forName: Notification.Name("com.apple.screenIsUnlocked"), object: nil, queue: .main) { [weak self] _ in
+            MainActor.assumeIsolated { self?.recoverSoon() }
+        })
+    }
+
+    /// Waits a moment for the audio hardware to come back, then rebuilds.
+    /// Several wake notifications arrive together; the timer merges them into one rebuild.
+    private var recoverTimer: Timer?
+    private func recoverSoon() {
+        recoverTimer?.invalidate()
+        let t = Timer(timeInterval: 1.5, repeats: false) { [weak self] _ in
+            MainActor.assumeIsolated { self?.recover() }
+        }
+        RunLoop.main.add(t, forMode: .common)
+        recoverTimer = t
+    }
+
+    private func recover() {
+        recoverTimer = nil
+        engine.rebuild()
+        hasPermission = CGPreflightListenEventAccess()
+        if hasPermission && enabled { listener.restart() }
+    }
+
+    /// Every 5 seconds, checks the listener is still on (a cheap check) and fixes it if not.
+    private func startWatchdog() {
+        let t = Timer(timeInterval: 5, repeats: true) { [weak self] _ in
+            MainActor.assumeIsolated { self?.checkListener() }
+        }
+        t.tolerance = 2 // let macOS batch wake-ups to save energy
+        RunLoop.main.add(t, forMode: .common)
+        watchdog = t
+    }
+
+    private func checkListener() {
+        switch listenerAction(wanted: enabled && hasPermission,
+                              isRunning: listener.isRunning, isHealthy: listener.isHealthy) {
+        case .none: break
+        case .start: _ = listener.start()
+        case .rebuild: listener.restart()
+        }
     }
 
     /// Re-checks permission and starts listening if we now can (called when the menu opens).
